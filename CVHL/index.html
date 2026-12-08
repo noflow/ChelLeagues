@@ -1551,6 +1551,24 @@
     align-items: stretch;
   }
   .bracket-side.west { flex-direction: row-reverse; }
+  .bracket-side.league {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+  .bracket-side.league .bracket-round {
+    min-width: 0;
+    justify-content: flex-start;
+  }
+  .bracket-round-games { display: contents; }
+  .bracket-side.league .bracket-round-games {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: space-around;
+    gap: 18px;
+  }
   .bracket-round {
     flex: 1;
     display: flex;
@@ -1677,6 +1695,12 @@
       gap: 12px;
     }
     .bracket-side { gap: 10px; }
+    .bracket-side.league {
+      grid-auto-flow: row;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .bracket-side.league .bracket-name-full { display: inline; }
+    .bracket-side.league .bracket-name-abbr { display: none; }
     .bracket-round { gap: 12px; }
     .bracket-team {
       grid-template-columns: 18px 28px minmax(38px, 1fr) 24px;
@@ -4801,14 +4825,17 @@ function bracketMatchupHtml(rows, settings = {}) {
 }
 
 function bracketSideHtml(side, rows, settings) {
-  const rounds = bracketRoundsFor(rows);
+  // League-wide brackets store their rounds in progression order, including custom labels.
+  const rounds = side === "league" ? [...new Set(rows.map(r => r.round))] : bracketRoundsFor(rows);
   return `<div class="bracket-side ${side.toLowerCase()}">
     ${rounds.map(round => {
       const roundRows = rows.filter(r => r.round === round);
       const seriesIds = [...new Set(roundRows.map(r => r.series))];
       return `<div class="bracket-round">
-        <div class="bracket-round-title">${round}</div>
-        ${seriesIds.map(series => bracketMatchupHtml(roundRows.filter(r => r.series === series), settings)).join("")}
+        <div class="bracket-round-title">${escapeHtml(round)}</div>
+        <div class="bracket-round-games">
+          ${seriesIds.map(series => bracketMatchupHtml(roundRows.filter(r => r.series === series), settings)).join("")}
+        </div>
       </div>`;
     }).join("")}
   </div>`;
@@ -4854,6 +4881,7 @@ function renderPlayoffBracket(data, settings) {
   })).filter(r => r.side && r.round && r.series);
 
   const playIn = rows.filter(r => r.side.toLowerCase() === "play-in" || r.round.toLowerCase() === "play-in");
+  const league = rows.filter(r => r.side.toLowerCase() === "league" && !playIn.includes(r));
   const east = rows.filter(r => r.side.toLowerCase() === "east");
   const west = rows.filter(r => r.side.toLowerCase() === "west");
   const finals = rows.filter(r => r.side.toLowerCase() === "finals");
@@ -4862,7 +4890,7 @@ function renderPlayoffBracket(data, settings) {
     bracketSeriesComplete(playIn.filter(r => r.series === series), settings, true)
   );
   const playInHtml = bracketPlayInHtml(playIn, settings, playInComplete);
-  const mainBracketHtml = `<div class="bracket-board">
+  const mainBracketHtml = league.length ? bracketSideHtml("league", league, settings) : `<div class="bracket-board">
     ${bracketSideHtml("east", east, settings)}
     <div class="bracket-finals">
       <div class="bracket-finals-label">${settings.finals_label || "CHAMPIONS"}</div>
